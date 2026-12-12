@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory — SmartCart Admin</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">Inventory &amp; Audit Logs</h2>
+      </header>
+      <main class="content">
+        <div id="alert-box" class="alert hidden"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><h3 class="card-title">Stock Adjustment</h3></div>
+            <form id="adjust-form">
+              <div class="form-group">
+                <label for="adj-product">Product</label>
+                <select id="adj-product" required></select>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="adj-type">Type</label>
+                  <select id="adj-type">
+                    <option value="RESTOCK">RESTOCK (+)</option>
+                    <option value="RETURN">RETURN (+)</option>
+                    <option value="ADJUSTMENT">ADJUSTMENT (+/-)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="adj-qty">Quantity Changed</label>
+                  <input id="adj-qty" type="number" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="adj-reason">Reason</label>
+                <input id="adj-reason" type="text" required placeholder="Audit / Restock note" />
+              </div>
+              <button type="submit" class="btn btn-primary">Submit Adjustment</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3 class="card-title">Recent Inventory Logs</h3></div>
+            <div class="table-wrap" style="max-height:310px; overflow-y:auto;">
+              <table>
+                <thead>
+                  <tr><th>Product</th><th>Type</th><th>Change</th><th>New Qty</th><th>Staff</th></tr>
+                </thead>
+                <tbody id="logs-body"><tr><td colspan="5">Loading...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Current Stock</h3>
+            <div class="toolbar">
+              <label style="display:flex; align-items:center; gap:6px;">
+                <input id="low-only" type="checkbox" /> Low Stock Only
+              </label>
+              <input id="search-input" type="search" placeholder="Search SKU or name..." />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Product</th><th>Category</th><th>Barcode</th><th>Stock</th><th>Threshold</th><th>Alert</th></tr>
+              </thead>
+              <tbody id="inv-body"><tr><td colspan="6">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('inventory', 'Inventory Control');
+
+    function showAlert(msg, type) {
+      const box = document.getElementById('alert-box');
+      box.className = `alert alert-${type}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    async function loadInventory() {
+      const params = new URLSearchParams();
+      if (document.getElementById('low-only').checked) params.set('low_stock', 'true');
+      const s = document.getElementById('search-input').value.trim();
+      if (s) params.set('search', s);
+
+      const res = await window.API.get(`/inventory?${params.toString()}`);
+      const list = res.data.inventory;
+
+      const sel = document.getElementById('adj-product');
+      if (!sel.dataset.loaded) {
+        sel.innerHTML = list.map((p) =>
+          `<option value="${p.product_id}">${window.Layout.escape(p.product_name)} (${p.stock_quantity})</option>`
+        ).join('');
+        sel.dataset.loaded = '1';
+      }
+
+      document.getElementById('inv-body').innerHTML = list.length
+        ? list.map((p) => `
+          <tr>
+            <td><strong>${window.Layout.escape(p.product_name)}</strong><br><small style="color:var(--muted);">${window.Layout.escape(p.sku)}</small></td>
+            <td>${window.Layout.escape(p.category_name)}</td>
+            <td><code>${window.Layout.escape(p.barcode)}</code></td>
+            <td><strong>${p.stock_quantity}</strong></td>
+            <td>${p.low_stock_threshold}</td>
+            <td>${p.is_low_stock ? '<span class="badge badge-warning">Low Stock</span>' : '<span class="badge badge-success">OK</span>'}</td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="6">No records found.</td></tr>';
+    }
+
+    async function loadLogs() {
+      const res = await window.API.get('/inventory/logs?limit=40');
+      document.getElementById('logs-body').innerHTML = res.data.logs.map((l) => `
+        <tr>
+          <td>${window.Layout.escape(l.product_name)}</td>
+          <td><span class="badge badge-neutral">${l.change_type}</span></td>
+          <td style="font-weight:700; color:${l.quantity_changed >= 0 ? 'var(--success)' : 'var(--danger)'};">
+            ${l.quantity_changed >= 0 ? `+${l.quantity_changed}` : l.quantity_changed}
+          </td>
+          <td>${l.new_quantity}</td>
+          <td>${window.Layout.escape(l.staff_name || 'System')}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('adjust-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await window.API.post('/inventory/adjust', {
+          product_id: Number(document.getElementById('adj-product').value),
+          change_type: document.getElementById('adj-type').value,
+          quantity_changed: Number(document.getElementById('adj-qty').value),
+          reason: document.getElementById('adj-reason').value.trim(),
+        });
+        showAlert('Stock adjusted!', 'success');
+        document.getElementById('adj-product').dataset.loaded = '';
+        document.getElementById('adjust-form').reset();
+        await Promise.all([loadInventory(), loadLogs()]);
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('low-only').addEventListener('change', loadInventory);
+    document.getElementById('search-input').addEventListener('input', loadInventory);
+    Promise.all([loadInventory(), loadLogs()]).catch((err) => showAlert(err.message, 'danger'));
+  </script>
+</body>
+</html>

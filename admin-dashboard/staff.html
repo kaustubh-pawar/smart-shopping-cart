@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff Management — SmartCart Admin</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">Staff Management</h2>
+      </header>
+      <main class="content">
+        <div id="alert-box" class="alert hidden"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title" id="form-title">Add Staff / Admin Account</h3>
+            <button id="cancel-edit-btn" class="btn btn-secondary btn-sm hidden">Cancel Edit</button>
+          </div>
+          <form id="staff-form">
+            <input type="hidden" id="edit-staff-id" />
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="full_name">Full Name *</label>
+                <input id="full_name" type="text" required />
+              </div>
+              <div class="form-group">
+                <label for="email">Email *</label>
+                <input id="email" type="email" required />
+              </div>
+              <div class="form-group">
+                <label for="phone">Phone</label>
+                <input id="phone" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="staff_code">Staff Code</label>
+                <input id="staff_code" type="text" placeholder="e.g. STF-003" />
+              </div>
+              <div class="form-group">
+                <label for="role">Role *</label>
+                <select id="role">
+                  <option value="staff">Salesperson (staff)</option>
+                  <option value="admin">Administrator (admin)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="password">Password <span id="pw-hint">(min 6 chars)</span></label>
+                <input id="password" type="password" placeholder="Set password" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="save-btn">Create Account</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Staff &amp; Admin Directory</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="staff-body">
+                <tr><td colspan="7">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('staff', 'Staff & Role Management');
+
+    let staffCache = [];
+
+    function showAlert(msg, type) {
+      const box = document.getElementById('alert-box');
+      box.className = `alert alert-${type}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function resetForm() {
+      document.getElementById('staff-form').reset();
+      document.getElementById('edit-staff-id').value = '';
+      document.getElementById('email').disabled = false;
+      document.getElementById('form-title').textContent = 'Add Staff / Admin Account';
+      document.getElementById('save-btn').textContent = 'Create Account';
+      document.getElementById('pw-hint').textContent = '(required, min 6 chars)';
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+    }
+
+    async function loadStaff() {
+      const res = await window.API.get('/admin/staff');
+      staffCache = res.data.staff;
+      const tbody = document.getElementById('staff-body');
+
+      tbody.innerHTML = staffCache.map((s) => `
+        <tr>
+          <td><code>${window.Layout.escape(s.staff_code || '-')}</code></td>
+          <td><strong>${window.Layout.escape(s.full_name)}</strong></td>
+          <td>${window.Layout.escape(s.email)}</td>
+          <td>${window.Layout.escape(s.phone || '-')}</td>
+          <td><span class="badge ${s.role === 'admin' ? 'badge-info' : 'badge-neutral'}">${s.role}</span></td>
+          <td><span class="badge ${s.status === 'active' ? 'badge-success' : 'badge-danger'}">${s.status}</span></td>
+          <td>
+            <div class="toolbar">
+              <button class="btn btn-secondary btn-sm" onclick="startEdit(${s.user_id})">Edit</button>
+              <button class="btn ${s.status === 'active' ? 'btn-danger' : 'btn-success'} btn-sm"
+                onclick="toggleStatus(${s.user_id}, '${s.status === 'active' ? 'inactive' : 'active'}')">
+                ${s.status === 'active' ? 'Deactivate' : 'Activate'}
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.startEdit = function (id) {
+      const s = staffCache.find((x) => x.user_id === id);
+      if (!s) return;
+      document.getElementById('edit-staff-id').value = s.user_id;
+      document.getElementById('full_name').value = s.full_name;
+      document.getElementById('email').value = s.email;
+      document.getElementById('email').disabled = true;
+      document.getElementById('phone').value = s.phone || '';
+      document.getElementById('staff_code').value = s.staff_code || '';
+      document.getElementById('role').value = s.role;
+      document.getElementById('password').value = '';
+      document.getElementById('form-title').textContent = `Edit Staff: ${s.full_name}`;
+      document.getElementById('save-btn').textContent = 'Update Account';
+      document.getElementById('pw-hint').textContent = '(leave blank to keep unchanged)';
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+    };
+
+    window.toggleStatus = async function (id, nextStatus) {
+      try {
+        await window.API.put(`/admin/staff/${id}`, { status: nextStatus });
+        showAlert(`Account updated to ${nextStatus}`, 'success');
+        await loadStaff();
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    };
+
+    document.getElementById('cancel-edit-btn').addEventListener('click', resetForm);
+
+    document.getElementById('staff-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('edit-staff-id').value;
+      const payload = {
+        full_name: document.getElementById('full_name').value.trim(),
+        phone: document.getElementById('phone').value.trim() || null,
+        staff_code: document.getElementById('staff_code').value.trim() || undefined,
+        role: document.getElementById('role').value,
+      };
+      const pw = document.getElementById('password').value;
+      if (pw) payload.password = pw;
+
+      try {
+        if (editId) {
+          await window.API.put(`/admin/staff/${editId}`, payload);
+          showAlert('Staff account updated!', 'success');
+        } else {
+          payload.email = document.getElementById('email').value.trim();
+          if (!pw) {
+            showAlert('Password is required for new accounts', 'danger');
+            return;
+          }
+          await window.API.post('/admin/staff', payload);
+          showAlert('Staff account created!', 'success');
+        }
+        resetForm();
+        await loadStaff();
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    });
+
+    loadStaff().catch((err) => showAlert(err.message, 'danger'));
+  </script>
+</body>
+</html>

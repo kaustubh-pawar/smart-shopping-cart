@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barcode Generator — SmartCart Salesperson</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">Barcode Generator</h2>
+      </header>
+      <main class="content">
+        <div id="alert-box" class="alert hidden"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Select Product</h3>
+            </div>
+            <div class="form-group">
+              <label for="product-select">Product</label>
+              <select id="product-select"></select>
+            </div>
+            <div id="product-meta" style="font-size:0.9rem; color:var(--muted); margin-bottom:16px;"></div>
+            <div class="toolbar">
+              <button id="download-png-btn" class="btn btn-primary" disabled>Download PNG</button>
+              <button id="print-label-btn" class="btn btn-secondary" disabled>Open Printable Label</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Label Preview</h3>
+            </div>
+            <div class="preview-box" id="label-preview">
+              <span style="color:var(--muted);">Select a product to preview its barcode</span>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('barcode-generator', 'Barcode Generator & Label Printer');
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialProductId = urlParams.get('productId');
+
+    let productsMap = new Map();
+    let selectedProduct = null;
+
+    async function loadProducts() {
+      const res = await window.API.get('/staff/products');
+      const select = document.getElementById('product-select');
+      const list = res.data.products;
+
+      if (!list.length) {
+        select.innerHTML = '<option value="">No products available</option>';
+        return;
+      }
+
+      productsMap = new Map(list.map((p) => [String(p.product_id), p]));
+      select.innerHTML = list
+        .map(
+          (p) =>
+            `<option value="${p.product_id}">${window.Layout.escape(p.product_name)} (${window.Layout.escape(p.barcode)})</option>`
+        )
+        .join('');
+
+      if (initialProductId && productsMap.has(initialProductId)) {
+        select.value = initialProductId;
+      }
+      renderSelected();
+    }
+
+    function renderSelected() {
+      const id = document.getElementById('product-select').value;
+      selectedProduct = productsMap.get(id) || null;
+      const preview = document.getElementById('label-preview');
+      const meta = document.getElementById('product-meta');
+      const dlBtn = document.getElementById('download-png-btn');
+      const prBtn = document.getElementById('print-label-btn');
+
+      if (!selectedProduct) {
+        dlBtn.disabled = true;
+        prBtn.disabled = true;
+        return;
+      }
+
+      dlBtn.disabled = false;
+      prBtn.disabled = false;
+
+      meta.innerHTML = `
+        <strong>SKU:</strong> ${window.Layout.escape(selectedProduct.sku)}<br>
+        <strong>Barcode:</strong> ${window.Layout.escape(selectedProduct.barcode)} (${window.Layout.escape(selectedProduct.barcode_type)})<br>
+        <strong>Price:</strong> ${window.Layout.formatMoney(selectedProduct.price)} (+${Number(selectedProduct.gst_percent).toFixed(0)}% GST)
+      `;
+
+      const imgUrl = `${window.APP_CONFIG.API_BASE_URL}/barcodes/${selectedProduct.product_id}`;
+      preview.innerHTML = `
+        <div style="font-weight:700; font-size:1rem;">${window.Layout.escape(selectedProduct.product_name)}</div>
+        <div style="font-size:0.9rem; color:var(--primary); font-weight:700;">MRP: ${window.Layout.formatMoney(selectedProduct.price)}</div>
+        <img src="${imgUrl}" alt="Barcode" style="max-width:100%; height:auto; margin-top:8px;" />
+      `;
+    }
+
+    document.getElementById('product-select').addEventListener('change', renderSelected);
+
+    document.getElementById('download-png-btn').addEventListener('click', () => {
+      if (!selectedProduct) return;
+      window.open(
+        `${window.APP_CONFIG.API_BASE_URL}/barcodes/${selectedProduct.product_id}?download=true`,
+        '_blank'
+      );
+    });
+
+    document.getElementById('print-label-btn').addEventListener('click', () => {
+      if (!selectedProduct) return;
+      window.open(
+        `${window.APP_CONFIG.API_BASE_URL}/barcodes/${selectedProduct.product_id}/label`,
+        '_blank'
+      );
+    });
+
+    loadProducts().catch((err) => {
+      const box = document.getElementById('alert-box');
+      box.className = 'alert alert-danger';
+      box.textContent = err.message;
+      box.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reports — SmartCart Admin</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">Sales &amp; Operations Reports</h2>
+        <div class="toolbar">
+          <select id="period-select">
+            <option value="daily">Daily (Last 14 Days)</option>
+            <option value="weekly">Weekly (Last 12 Weeks)</option>
+            <option value="monthly">Monthly (Last 12 Months)</option>
+          </select>
+          <button id="export-csv-btn" class="btn btn-secondary btn-sm">Export Sales CSV</button>
+        </div>
+      </header>
+      <main class="content">
+        <div id="alert-box" class="alert alert-danger hidden"></div>
+
+        <section class="grid-5">
+          <div class="card stat-card">
+            <div class="stat-label">Active SKUs</div>
+            <div class="stat-value" id="inv-skus">-</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Total Units in Stock</div>
+            <div class="stat-value" id="inv-units">-</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Inventory Value</div>
+            <div class="stat-value" id="inv-value">-</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Low-Stock SKUs</div>
+            <div class="stat-value" id="inv-low" style="color:var(--warning);">-</div>
+          </div>
+        </section>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><h3 class="card-title">Sales Breakdown</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Period</th><th>Orders</th><th>Subtotal</th><th>Tax</th><th>Grand Total</th></tr>
+                </thead>
+                <tbody id="sales-body"><tr><td colspan="5">Loading...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3 class="card-title">Top Selling Products</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Product</th><th>SKU</th><th>Units Sold</th><th>Revenue</th></tr>
+                </thead>
+                <tbody id="product-sales-body"><tr><td colspan="4">Loading...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">Exit Verification Outcomes Summary</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Result</th><th>Count</th></tr></thead>
+              <tbody id="exit-summary-body"><tr><td colspan="2">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('reports', 'Analytics & Reports');
+    let lastReportData = null;
+
+    async function loadReports() {
+      const period = document.getElementById('period-select').value;
+      const res = await window.API.get(`/admin/reports?period=${period}`);
+      lastReportData = res.data;
+      const { sales_by_period, product_sales, exit_summary, inventory_summary } = res.data;
+
+      document.getElementById('inv-skus').textContent = inventory_summary.total_skus || 0;
+      document.getElementById('inv-units').textContent = inventory_summary.total_units || 0;
+      document.getElementById('inv-value').textContent = window.Layout.formatMoney(inventory_summary.inventory_value);
+      document.getElementById('inv-low').textContent = inventory_summary.low_stock_skus || 0;
+
+      document.getElementById('sales-body').innerHTML = sales_by_period.length
+        ? sales_by_period.map((r) => `
+          <tr>
+            <td><strong>${window.Layout.escape(r.period_label)}</strong></td>
+            <td>${r.order_count}</td>
+            <td>${window.Layout.formatMoney(r.subtotal)}</td>
+            <td>${window.Layout.formatMoney(r.tax_amount)}</td>
+            <td><strong>${window.Layout.formatMoney(r.grand_total)}</strong></td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="5">No paid sales in this period.</td></tr>';
+
+      document.getElementById('product-sales-body').innerHTML = product_sales.length
+        ? product_sales.map((p) => `
+          <tr>
+            <td>${window.Layout.escape(p.product_name)}</td>
+            <td><code>${window.Layout.escape(p.sku)}</code></td>
+            <td>${p.units_sold}</td>
+            <td><strong>${window.Layout.formatMoney(p.revenue)}</strong></td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="4">No product sales recorded yet.</td></tr>';
+
+      document.getElementById('exit-summary-body').innerHTML = exit_summary.length
+        ? exit_summary.map((e) => `
+          <tr>
+            <td><strong>${window.Layout.escape(e.verification_result)}</strong></td>
+            <td>${e.count}</td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="2">No exit scans recorded yet.</td></tr>';
+    }
+
+    document.getElementById('export-csv-btn').addEventListener('click', () => {
+      if (!lastReportData || !lastReportData.sales_by_period.length) {
+        alert('No sales rows available to export.');
+        return;
+      }
+      const header = ['Period', 'Orders', 'Subtotal', 'Tax', 'GrandTotal'];
+      const lines = [
+        header.join(','),
+        ...lastReportData.sales_by_period.map((r) =>
+          [r.period_label, r.order_count, r.subtotal, r.tax_amount, r.grand_total].join(',')
+        ),
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `smartcart-sales-${lastReportData.period}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('period-select').addEventListener('change', loadReports);
+    loadReports().catch((err) => {
+      const box = document.getElementById('alert-box');
+      box.textContent = err.message;
+      box.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

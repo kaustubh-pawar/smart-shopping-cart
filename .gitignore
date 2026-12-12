@@ -1,0 +1,28 @@
+# Environment variables
+.env
+backend/.env
+
+# Node.js
+node_modules/
+backend/node_modules/
+npm-debug.log*
+
+# Flutter
+customer-app/.dart_tool/
+customer-app/.packages
+customer-app/build/
+customer-app/.flutter-plugins
+customer-app/.flutter-plugins-dependencies
+customer-app/.idea/
+customer-app/**/*.iml
+customer-app/android/.gradle/
+customer-app/android/local.properties
+customer-app/macos/Flutter/ephemeral/
+*.apk
+*.aab
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+*.log

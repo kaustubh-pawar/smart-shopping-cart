@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Products — SmartCart Salesperson</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">Products</h2>
+        <a href="add-product.html" class="btn btn-primary btn-sm">+ Add New Product</a>
+      </header>
+      <main class="content">
+        <div id="alert-box" class="alert hidden"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="toolbar">
+              <input id="search-input" type="search" placeholder="Search by name, SKU, or barcode..." style="min-width:260px;" />
+              <select id="status-filter">
+                <option value="">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+              <button id="search-btn" class="btn btn-secondary">Filter</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Category</th>
+                  <th>SKU / Barcode</th>
+                  <th>Price (₹)</th>
+                  <th>GST %</th>
+                  <th>Stock</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="products-body">
+                <tr><td colspan="8">Loading products...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('products', 'Product Management');
+
+    async function loadProducts() {
+      const search = document.getElementById('search-input').value.trim();
+      const status = document.getElementById('status-filter').value;
+      const params = new URLSearchParams();
+      if (search) params.set('search', search);
+      if (status) params.set('status', status);
+
+      try {
+        const res = await window.API.get(`/staff/products?${params.toString()}`);
+        const products = res.data.products;
+        const tbody = document.getElementById('products-body');
+
+        if (!products.length) {
+          tbody.innerHTML = '<tr><td colspan="8">No products match your filter.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = products.map((p) => `
+          <tr>
+            <td><strong>${window.Layout.escape(p.product_name)}</strong></td>
+            <td>${window.Layout.escape(p.category_name)}</td>
+            <td>
+              <div><code>${window.Layout.escape(p.barcode)}</code></div>
+              <small style="color:var(--muted);">${window.Layout.escape(p.barcode_type)} &bull; ${window.Layout.escape(p.sku)}</small>
+            </td>
+            <td>${window.Layout.formatMoney(p.price)}</td>
+            <td>${Number(p.gst_percent).toFixed(0)}%</td>
+            <td>
+              <span class="badge ${p.stock_quantity <= p.low_stock_threshold ? 'badge-warning' : 'badge-neutral'}">
+                ${p.stock_quantity}
+              </span>
+            </td>
+            <td>
+              <span class="badge ${p.status === 'active' ? 'badge-success' : 'badge-danger'}">
+                ${p.status}
+              </span>
+            </td>
+            <td>
+              <div class="toolbar">
+                <a href="add-product.html?id=${p.product_id}" class="btn btn-secondary btn-sm">Edit</a>
+                <a href="barcode-generator.html?productId=${p.product_id}" class="btn btn-secondary btn-sm">Barcode</a>
+                ${p.status === 'active'
+                  ? `<button onclick="toggleStatus(${p.product_id}, 'inactive')" class="btn btn-danger btn-sm">Deactivate</button>`
+                  : `<button onclick="toggleStatus(${p.product_id}, 'active')" class="btn btn-success btn-sm">Activate</button>`}
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    }
+
+    async function toggleStatus(productId, status) {
+      try {
+        await window.API.put(`/products/${productId}`, { status });
+        showAlert(`Product marked ${status}`, 'success');
+        loadProducts();
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    }
+
+    function showAlert(msg, type) {
+      const box = document.getElementById('alert-box');
+      box.className = `alert alert-${type}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    document.getElementById('search-btn').addEventListener('click', loadProducts);
+    document.getElementById('search-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loadProducts();
+    });
+
+    loadProducts();
+  </script>
+</body>
+</html>

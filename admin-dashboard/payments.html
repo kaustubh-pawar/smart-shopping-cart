@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payments — SmartCart Admin</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar"><h2 id="page-title">Payment Transactions</h2></header>
+      <main class="content">
+        <div id="alert-box" class="alert alert-danger hidden"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Razorpay Gateway Records</h3>
+            <select id="status-filter">
+              <option value="">All Statuses</option>
+              <option value="CAPTURED">CAPTURED</option>
+              <option value="CREATED">CREATED</option>
+              <option value="FAILED">FAILED</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Payment ID</th>
+                  <th>Order #</th>
+                  <th>Customer</th>
+                  <th>Gateway Order ID</th>
+                  <th>Gateway Payment ID</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                  <th>Verified At</th>
+                </tr>
+              </thead>
+              <tbody id="payments-body"><tr><td colspan="9">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('payments', 'Payment Transactions');
+
+    function payBadge(status) {
+      if (status === 'CAPTURED') return '<span class="badge badge-success">CAPTURED</span>';
+      if (status === 'FAILED') return '<span class="badge badge-danger">FAILED</span>';
+      return `<span class="badge badge-warning">${window.Layout.escape(status)}</span>`;
+    }
+
+    async function loadPayments() {
+      const status = document.getElementById('status-filter').value;
+      const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+      const res = await window.API.get(`/admin/payments${qs}`);
+      const rows = res.data.payments;
+
+      document.getElementById('payments-body').innerHTML = rows.length
+        ? rows.map((p) => `
+          <tr>
+            <td>#${p.payment_id}</td>
+            <td><strong>${window.Layout.escape(p.order_number)}</strong></td>
+            <td>${window.Layout.escape(p.customer_name)}</td>
+            <td><code>${window.Layout.escape(p.gateway_order_id)}</code></td>
+            <td><code>${window.Layout.escape(p.gateway_payment_id || '-')}</code></td>
+            <td><strong>${window.Layout.formatMoney(p.payment_amount)}</strong></td>
+            <td>${window.Layout.escape(p.payment_method || '-')}</td>
+            <td>${payBadge(p.payment_status)}</td>
+            <td>${window.Layout.formatDate(p.verified_at)}</td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="9">No payment records found.</td></tr>';
+    }
+
+    document.getElementById('status-filter').addEventListener('change', loadPayments);
+    loadPayments().catch((err) => {
+      const box = document.getElementById('alert-box');
+      box.textContent = err.message;
+      box.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

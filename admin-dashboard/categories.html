@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Categories — SmartCart Admin</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">Product Categories</h2>
+      </header>
+      <main class="content">
+        <div id="alert-box" class="alert hidden"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title" id="cat-title">Add Category</h3>
+            </div>
+            <form id="cat-form">
+              <input type="hidden" id="cat-id" />
+              <div class="form-group">
+                <label for="cat-name">Category Name *</label>
+                <input id="cat-name" type="text" required />
+              </div>
+              <div class="form-group">
+                <label for="cat-desc">Description</label>
+                <textarea id="cat-desc" rows="2"></textarea>
+              </div>
+              <div class="toolbar">
+                <button type="submit" class="btn btn-primary" id="cat-submit">Save Category</button>
+                <button type="button" id="cat-cancel" class="btn btn-secondary hidden">Cancel</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Categories List</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Name</th><th>Active Products</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="cat-body">
+                  <tr><td colspan="4">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('categories', 'Category Management');
+    let categories = [];
+
+    function showAlert(msg, type) {
+      const box = document.getElementById('alert-box');
+      box.className = `alert alert-${type}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    async function loadCategories() {
+      const res = await window.API.get('/categories');
+      categories = res.data.categories;
+      document.getElementById('cat-body').innerHTML = categories.map((c) => `
+        <tr>
+          <td><strong>${window.Layout.escape(c.category_name)}</strong><br><small style="color:var(--muted);">${window.Layout.escape(c.description || '')}</small></td>
+          <td>${c.product_count}</td>
+          <td><span class="badge ${c.status === 'active' ? 'badge-success' : 'badge-danger'}">${c.status}</span></td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="editCat(${c.category_id})">Edit</button>
+            <button class="btn btn-sm ${c.status === 'active' ? 'btn-danger' : 'btn-success'}"
+              onclick="toggleCat(${c.category_id}, '${c.status === 'active' ? 'inactive' : 'active'}')">
+              ${c.status === 'active' ? 'Disable' : 'Enable'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.editCat = function (id) {
+      const c = categories.find((x) => x.category_id === id);
+      if (!c) return;
+      document.getElementById('cat-id').value = c.category_id;
+      document.getElementById('cat-name').value = c.category_name;
+      document.getElementById('cat-desc').value = c.description || '';
+      document.getElementById('cat-title').textContent = `Edit Category: ${c.category_name}`;
+      document.getElementById('cat-cancel').classList.remove('hidden');
+    };
+
+    window.toggleCat = async function (id, status) {
+      try {
+        await window.API.put(`/categories/${id}`, { status });
+        showAlert('Category status updated', 'success');
+        await loadCategories();
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    };
+
+    function resetCat() {
+      document.getElementById('cat-form').reset();
+      document.getElementById('cat-id').value = '';
+      document.getElementById('cat-title').textContent = 'Add Category';
+      document.getElementById('cat-cancel').classList.add('hidden');
+    }
+
+    document.getElementById('cat-cancel').addEventListener('click', resetCat);
+
+    document.getElementById('cat-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('cat-id').value;
+      const payload = {
+        category_name: document.getElementById('cat-name').value.trim(),
+        description: document.getElementById('cat-desc').value.trim(),
+      };
+      try {
+        if (id) {
+          await window.API.put(`/categories/${id}`, payload);
+          showAlert('Category updated', 'success');
+        } else {
+          await window.API.post('/categories', payload);
+          showAlert('Category created', 'success');
+        }
+        resetCat();
+        await loadCategories();
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    });
+
+    loadCategories().catch((err) => showAlert(err.message, 'danger'));
+  </script>
+</body>
+</html>

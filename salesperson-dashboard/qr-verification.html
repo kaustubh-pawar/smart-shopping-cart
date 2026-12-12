@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Exit Verification — SmartCart Salesperson</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">QR Exit Verification</h2>
+        <a href="exit-history.html" class="btn btn-secondary btn-sm">View Exit History</a>
+      </header>
+      <main class="content">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Camera QR Scanner</h3>
+              <div class="toolbar">
+                <button id="start-cam-btn" class="btn btn-primary btn-sm">Start Camera</button>
+                <button id="stop-cam-btn" class="btn btn-secondary btn-sm hidden">Stop Camera</button>
+              </div>
+            </div>
+
+            <div id="qr-reader"></div>
+
+            <hr style="border:none; border-top:1px solid var(--border); margin:20px 0;" />
+
+            <form id="manual-verify-form">
+              <div class="form-group">
+                <label for="manual-token">Manual / Handheld Scanner Token Input</label>
+                <div style="display:flex; gap:8px;">
+                  <input id="manual-token" type="text" placeholder="Paste or scan QR payload (SSC1....)" style="flex:1;" required />
+                  <button type="submit" class="btn btn-primary">Verify</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Verification Result</h3>
+            </div>
+            <div id="result-panel">
+              <p style="color:var(--muted);">
+                Scan a customer's checkout QR code to validate payment, expiry, and single-use exit status.
+              </p>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('qr-verification', 'Exit Gate QR Verification');
+
+    let html5QrCode = null;
+    let isVerifying = false;
+
+    const OUTCOME_STYLES = {
+      VALID: { cls: 'alert-success', title: 'VALID — ALLOW EXIT', desc: 'Payment confirmed & QR redeemed atomically.' },
+      ALREADY_USED: { cls: 'alert-danger', title: 'ALREADY USED — REJECT EXIT', desc: 'This QR code has already been verified at an exit gate.' },
+      EXPIRED: { cls: 'alert-warning', title: 'EXPIRED — CONTACT STAFF', desc: 'QR token has passed its validity window.' },
+      UNPAID: { cls: 'alert-danger', title: 'UNPAID — REJECT EXIT', desc: 'Order payment is not verified.' },
+      INVALID: { cls: 'alert-danger', title: 'INVALID QR — REJECT EXIT', desc: 'QR token is tampered, malformed, or unrecognized.' },
+    };
+
+    function renderOutcome(data) {
+      const panel = document.getElementById('result-panel');
+      const style = OUTCOME_STYLES[data.result] || OUTCOME_STYLES.INVALID;
+      const order = data.order;
+
+      let orderHtml = '';
+      if (order) {
+        const itemsHtml = Array.isArray(order.items) && order.items.length
+          ? `
+            <div class="table-wrap" style="margin-top:14px;">
+              <table>
+                <thead>
+                  <tr><th>Item</th><th>Qty</th><th>Total</th></tr>
+                </thead>
+                <tbody>
+                  ${order.items.map((it) => `
+                    <tr>
+                      <td>${window.Layout.escape(it.product_name)}</td>
+                      <td>${it.quantity}</td>
+                      <td>${window.Layout.formatMoney(it.line_total)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>`
+          : '';
+
+        orderHtml = `
+          <div style="margin-top:14px; font-size:0.92rem;">
+            <div><strong>Order:</strong> ${window.Layout.escape(order.order_number)}</div>
+            ${order.invoice_number ? `<div><strong>Invoice:</strong> ${window.Layout.escape(order.invoice_number)}</div>` : ''}
+            ${order.customer_name ? `<div><strong>Customer:</strong> ${window.Layout.escape(order.customer_name)}</div>` : ''}
+            ${order.grand_total !== undefined ? `<div><strong>Grand Total:</strong> ${window.Layout.formatMoney(order.grand_total)}</div>` : ''}
+            ${itemsHtml}
+          </div>
+        `;
+      }
+
+      panel.innerHTML = `
+        <div class="alert ${style.cls}">
+          <div style="font-size:1.05rem; font-weight:800; margin-bottom:4px;">${style.title}</div>
+          <div>${window.Layout.escape(data.message || style.desc)}</div>
+        </div>
+        ${orderHtml}
+      `;
+    }
+
+    async function verifyToken(token) {
+      if (!token || isVerifying) return;
+      isVerifying = true;
+      try {
+        const res = await window.API.post('/staff/verify-qr', { qr_token: token.trim() });
+        renderOutcome(res.data);
+      } catch (err) {
+        renderOutcome({ result: 'INVALID', message: err.message });
+      } finally {
+        setTimeout(() => { isVerifying = false; }, 1200);
+      }
+    }
+
+    document.getElementById('manual-verify-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      verifyToken(document.getElementById('manual-token').value);
+    });
+
+    document.getElementById('start-cam-btn').addEventListener('click', async () => {
+      if (typeof Html5Qrcode === 'undefined') {
+        alert('html5-qrcode library could not load. Use the manual token input.');
+        return;
+      }
+      html5QrCode = new Html5Qrcode('qr-reader');
+      try {
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          (decodedText) => {
+            document.getElementById('manual-token').value = decodedText;
+            verifyToken(decodedText);
+          },
+          () => {}
+        );
+        document.getElementById('start-cam-btn').classList.add('hidden');
+        document.getElementById('stop-cam-btn').classList.remove('hidden');
+      } catch (err) {
+        alert(`Camera error: ${err}`);
+      }
+    });
+
+    document.getElementById('stop-cam-btn').addEventListener('click', async () => {
+      if (html5QrCode) {
+        await html5QrCode.stop();
+        html5QrCode.clear();
+        html5QrCode = null;
+      }
+      document.getElementById('stop-cam-btn').classList.add('hidden');
+      document.getElementById('start-cam-btn').classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

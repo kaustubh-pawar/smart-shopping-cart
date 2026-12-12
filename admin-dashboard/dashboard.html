@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — SmartCart Admin</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">Admin Dashboard</h2>
+        <div class="toolbar">
+          <a href="reports.html" class="btn btn-primary btn-sm">Sales Reports</a>
+          <a href="staff.html" class="btn btn-secondary btn-sm">Manage Staff</a>
+        </div>
+      </header>
+      <main class="content">
+        <div id="alert-box" class="alert alert-danger hidden"></div>
+
+        <section class="grid-5">
+          <div class="card stat-card">
+            <div class="stat-label">Total Sales</div>
+            <div class="stat-value" id="stat-sales">-</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Total Orders</div>
+            <div class="stat-value" id="stat-orders">-</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Registered Customers</div>
+            <div class="stat-value" id="stat-customers">-</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Active Products</div>
+            <div class="stat-value" id="stat-products">-</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Low-Stock Products</div>
+            <div class="stat-value" id="stat-low-stock" style="color:var(--warning);">-</div>
+          </div>
+        </section>
+
+        <section class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">7-Day Sales Trend</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Paid Orders</th><th>Revenue</th></tr>
+                </thead>
+                <tbody id="trend-body">
+                  <tr><td colspan="3">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Recent Orders</h3>
+              <a href="orders.html" class="btn btn-secondary btn-sm">All Orders</a>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Exit</th></tr>
+                </thead>
+                <tbody id="recent-orders-body">
+                  <tr><td colspan="5">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('dashboard', 'Admin Dashboard');
+
+    function statusBadge(val) {
+      if (val === 'PAID' || val === 'EXIT_VERIFIED') return `<span class="badge badge-success">${val}</span>`;
+      if (val === 'PENDING' || val === 'CREATED') return `<span class="badge badge-warning">${val}</span>`;
+      return `<span class="badge badge-danger">${window.Layout.escape(val)}</span>`;
+    }
+
+    async function load() {
+      try {
+        const res = await window.API.get('/admin/dashboard');
+        const { stats, recent_orders, daily_trend } = res.data;
+
+        document.getElementById('stat-sales').textContent = window.Layout.formatMoney(stats.total_sales);
+        document.getElementById('stat-orders').textContent = stats.total_orders;
+        document.getElementById('stat-customers').textContent = stats.registered_customers;
+        document.getElementById('stat-products').textContent = stats.active_products;
+        document.getElementById('stat-low-stock').textContent = stats.low_stock_products;
+
+        document.getElementById('trend-body').innerHTML = daily_trend.length
+          ? daily_trend.map((d) => `
+            <tr>
+              <td>${window.Layout.escape(String(d.sale_date).slice(0, 10))}</td>
+              <td>${d.orders_count}</td>
+              <td><strong>${window.Layout.formatMoney(d.revenue)}</strong></td>
+            </tr>
+          `).join('')
+          : '<tr><td colspan="3">No paid orders in the last 7 days.</td></tr>';
+
+        document.getElementById('recent-orders-body').innerHTML = recent_orders.length
+          ? recent_orders.map((o) => `
+            <tr>
+              <td><strong>${window.Layout.escape(o.order_number)}</strong></td>
+              <td>${window.Layout.escape(o.customer_name)}</td>
+              <td>${window.Layout.formatMoney(o.grand_total)}</td>
+              <td>${statusBadge(o.payment_status)}</td>
+              <td>${statusBadge(o.order_status)}</td>
+            </tr>
+          `).join('')
+          : '<tr><td colspan="5">No orders placed yet.</td></tr>';
+      } catch (err) {
+        const box = document.getElementById('alert-box');
+        box.textContent = err.message;
+        box.classList.remove('hidden');
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>
