@@ -2,34 +2,41 @@ const mysql = require('mysql2/promise');
 
 let pool = null;
 
+function parseMysqlUrl(rawUrl) {
+  const parsed = new URL(rawUrl);
+  return {
+    host: parsed.hostname,
+    port: Number(parsed.port || 3306),
+    user: decodeURIComponent(parsed.username),
+    password: decodeURIComponent(parsed.password),
+    database: parsed.pathname.replace(/^\//, '') || 'railway',
+  };
+}
+
 function buildDbConfig() {
-  if (process.env.MYSQL_URL) {
-    return {
-      uri: process.env.MYSQL_URL,
-      waitForConnections: true,
-      connectionLimit: 10,
-      queueLimit: 0,
-      decimalNumbers: true,
-    };
-  }
+  const base = process.env.MYSQL_URL
+    ? parseMysqlUrl(process.env.MYSQL_URL)
+    : {
+        host: process.env.DB_HOST || process.env.MYSQLHOST || 'localhost',
+        user: process.env.DB_USER || process.env.MYSQLUSER || 'root',
+        password: process.env.DB_PASSWORD ?? process.env.MYSQLPASSWORD ?? '',
+        database: process.env.DB_NAME || process.env.MYSQLDATABASE || 'smart_shopping_cart',
+        port: Number(process.env.DB_PORT || process.env.MYSQLPORT || 3306),
+      };
 
   return {
-    host: process.env.DB_HOST || process.env.MYSQLHOST || 'localhost',
-    user: process.env.DB_USER || process.env.MYSQLUSER || 'root',
-    password: process.env.DB_PASSWORD ?? process.env.MYSQLPASSWORD ?? '',
-    database: process.env.DB_NAME || process.env.MYSQLDATABASE || 'smart_shopping_cart',
-    port: Number(process.env.DB_PORT || process.env.MYSQLPORT || 3306),
+    ...base,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
     decimalNumbers: true,
+    allowPublicKeyRetrieval: true,
   };
 }
 
 function getPool() {
   if (!pool) {
-    const config = buildDbConfig();
-    pool = config.uri ? mysql.createPool(config.uri) : mysql.createPool(config);
+    pool = mysql.createPool(buildDbConfig());
   }
   return pool;
 }

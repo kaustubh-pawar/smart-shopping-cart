@@ -19,9 +19,15 @@ function resolveTargetDatabase() {
 
 async function openRootConnection(targetDb) {
   if (process.env.MYSQL_URL) {
+    const parsed = new URL(process.env.MYSQL_URL);
     return mysql.createConnection({
-      uri: process.env.MYSQL_URL,
+      host: parsed.hostname,
+      port: Number(parsed.port || 3306),
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database: parsed.pathname.replace(/^\//, '') || targetDb,
       multipleStatements: true,
+      allowPublicKeyRetrieval: true,
     });
   }
 
@@ -31,6 +37,7 @@ async function openRootConnection(targetDb) {
     password: process.env.DB_PASSWORD ?? process.env.MYSQLPASSWORD ?? '',
     port: Number(process.env.DB_PORT || process.env.MYSQLPORT || 3306),
     multipleStatements: true,
+    allowPublicKeyRetrieval: true,
     // Connect without database when targeting local default so CREATE DATABASE works
     ...(targetDb !== 'smart_shopping_cart' ? { database: targetDb } : {}),
   });
