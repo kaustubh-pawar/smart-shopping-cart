@@ -124,8 +124,7 @@ app.get('/', (req, res) => {
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; min-height: 100vh; margin: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
     .card { max-width: 560px; width: 100%; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
-    h1 { margin: 0 0 8px; font-size: 1.6rem; }
-    p { color: #94a3b8; margin: 0 0 24px; }
+    h1 { margin: 0 0 22px; font-size: 1.6rem; }
     .links { display: grid; gap: 12px; }
     a { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-radius: 10px; text-decoration: none; font-weight: 600; color: #fff; background: #2563eb; }
     a.admin { background: #4f46e5; }
@@ -135,7 +134,6 @@ app.get('/', (req, res) => {
 <body>
   <div class="card">
     <h1>Smart Shopping Cart</h1>
-    <p>Store Management Portals</p>
     <div class="links">
       <a href="/salesperson/index.html">Salesperson Dashboard <span>&rarr;</span></a>
       <a href="/admin/index.html" class="admin">Admin Dashboard <span>&rarr;</span></a>
