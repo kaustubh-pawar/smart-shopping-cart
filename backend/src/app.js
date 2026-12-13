@@ -129,18 +129,16 @@ app.get('/', (req, res) => {
     .links { display: grid; gap: 12px; }
     a { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-radius: 10px; text-decoration: none; font-weight: 600; color: #fff; background: #2563eb; }
     a.admin { background: #4f46e5; }
-    a.health { background: #0f172a; border: 1px solid #334155; color: #cbd5e1; }
     a:hover { opacity: 0.92; }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>Smart Shopping Cart</h1>
-    <p>Unified API &amp; Web Dashboards</p>
+    <p>Store Management Portals</p>
     <div class="links">
       <a href="/salesperson/index.html">Salesperson Dashboard <span>&rarr;</span></a>
       <a href="/admin/index.html" class="admin">Admin Dashboard <span>&rarr;</span></a>
-      <a href="/api/health" class="health">API &amp; MySQL Health Check <span>&rarr;</span></a>
     </div>
   </div>
 </body>
