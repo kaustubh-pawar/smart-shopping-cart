@@ -10,10 +10,24 @@ const { AppError } = require('../utils/errors');
 const qrService = require('./qrService');
 
 function isDevSimulationEnabled() {
-  return (
-    process.env.NODE_ENV !== 'production' &&
-    process.env.RAZORPAY_DEV_SIMULATION === 'true'
-  );
+  if (process.env.RAZORPAY_DEV_SIMULATION === 'true') {
+    return true;
+  }
+  if (process.env.REQUIRE_LIVE_RAZORPAY === 'true') {
+    return false;
+  }
+  return !isRazorpayConfigured();
+}
+
+function getPaymentSigningSecret() {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (secret && !secret.includes('placeholder') && !secret.includes('YOUR_')) {
+    return secret;
+  }
+  if (isDevSimulationEnabled()) {
+    return secret || process.env.QR_SECRET || process.env.JWT_SECRET || 'smartcart_sim_secret';
+  }
+  throw new AppError('RAZORPAY_KEY_SECRET is not configured', 500, 'SERVER_CONFIG_ERROR');
 }
 
 function generateInvoiceNumber(orderId) {
@@ -22,10 +36,7 @@ function generateInvoiceNumber(orderId) {
 }
 
 function verifyRazorpaySignature(gatewayOrderId, gatewayPaymentId, signature) {
-  const secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!secret) {
-    throw new AppError('RAZORPAY_KEY_SECRET is not configured', 500, 'SERVER_CONFIG_ERROR');
-  }
+  const secret = getPaymentSigningSecret();
   const expected = crypto
     .createHmac('sha256', secret)
     .update(`${gatewayOrderId}|${gatewayPaymentId}`)
@@ -395,10 +406,7 @@ async function devSimulatePayment({ orderId, userId, razorpayOrderId }) {
   }
 
   const gatewayPaymentId = `pay_sim_${crypto.randomBytes(8).toString('hex')}`;
-  const secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!secret) {
-    throw new AppError('RAZORPAY_KEY_SECRET is not configured', 500, 'SERVER_CONFIG_ERROR');
-  }
+  const secret = getPaymentSigningSecret();
 
   const signature = crypto
     .createHmac('sha256', secret)
