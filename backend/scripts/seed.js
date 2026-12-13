@@ -50,6 +50,24 @@ function stripDbHeader(sql, allowCreateDb) {
     .replace(/USE\s+smart_shopping_cart\s*;/gi, '');
 }
 
+async function ensurePrimaryAdmin(conn, targetDb) {
+  const adminEmail = (process.env.ADMIN_EMAIL || 'aachaltandulkar1118@gmail.com').trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD || 'aachal@123';
+  const adminName = process.env.ADMIN_NAME || 'Aachal Tandulkar';
+  const adminHash = await bcrypt.hash(adminPassword, 10);
+
+  await conn.query(
+    `INSERT INTO ${mysql.escapeId(targetDb)}.users
+     (full_name, email, phone, password_hash, role, staff_code, status)
+     VALUES (?, ?, NULL, ?, 'admin', 'ADM-002', 'active')
+     ON DUPLICATE KEY UPDATE
+       password_hash = VALUES(password_hash),
+       role = 'admin',
+       status = 'active'`,
+    [adminName, adminEmail, adminHash]
+  );
+}
+
 async function runSeed({ onlyIfEmpty = false } = {}) {
   const targetDb = resolveTargetDatabase();
   const allowCreateDb = targetDb === 'smart_shopping_cart';
@@ -76,6 +94,7 @@ async function runSeed({ onlyIfEmpty = false } = {}) {
         [targetDb, 'users']
       );
       if (tables.length > 0) {
+        await ensurePrimaryAdmin(conn, targetDb);
         return; // Already initialized
       }
       console.log(`Database "${targetDb}" is empty; applying initial schema and seed data...`);
@@ -100,6 +119,8 @@ async function runSeed({ onlyIfEmpty = false } = {}) {
        WHERE email IN ('admin@smartcart.local', 'staff@smartcart.local', 'exitdesk@smartcart.local', 'customer@smartcart.local', 'sneha@smartcart.local')`,
       [hash]
     );
+
+    await ensurePrimaryAdmin(conn, targetDb);
 
     console.log('Database initialized and seeded successfully.');
   } finally {

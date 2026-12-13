@@ -18,6 +18,7 @@ ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value);
 -- Users (bcrypt hash of "Password@123" generated with cost 10)
 INSERT INTO users (full_name, email, phone, password_hash, role, staff_code, status) VALUES
   ('Store Administrator', 'admin@smartcart.local', '9800000001', '$2b$10$tWcyj5MTG9XTDHMNeid3qOqLY5NLiGL8rUkKrp4rKMo/Y9G7Ubl7O', 'admin', 'ADM-001', 'active'),
+  ('Aachal Tandulkar', 'aachaltandulkar1118@gmail.com', NULL, '$2b$10$.SRy/mHlYXpwocnMc0s.t.nS1.jNHl5K9S4uuTP43UIuJwJIqlDyS', 'admin', 'ADM-002', 'active'),
   ('Priya Sharma', 'staff@smartcart.local', '9800000002', '$2b$10$tWcyj5MTG9XTDHMNeid3qOqLY5NLiGL8rUkKrp4rKMo/Y9G7Ubl7O', 'staff', 'STF-001', 'active'),
   ('Rohan Verma', 'exitdesk@smartcart.local', '9800000003', '$2b$10$tWcyj5MTG9XTDHMNeid3qOqLY5NLiGL8rUkKrp4rKMo/Y9G7Ubl7O', 'staff', 'STF-002', 'active'),
   ('Aarav Patel', 'customer@smartcart.local', '9800000004', '$2b$10$tWcyj5MTG9XTDHMNeid3qOqLY5NLiGL8rUkKrp4rKMo/Y9G7Ubl7O', 'customer', NULL, 'active'),
