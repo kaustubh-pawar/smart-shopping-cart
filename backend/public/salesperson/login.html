@@ -22,13 +22,22 @@
         <label for="password">Password</label>
         <input id="password" type="password" placeholder="Enter your password" required />
       </div>
-      <div class="form-group">
-        <label for="api-url">Backend API URL</label>
+
+      <div id="api-url-wrap" class="form-group hidden">
+        <label for="api-url">Backend API URL (Advanced)</label>
         <input id="api-url" type="url" />
       </div>
+
       <button type="submit" class="btn btn-primary" style="width:100%; margin-top:6px;">
         Sign In
       </button>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:0.82rem; color:var(--muted);">
+        <span>Demo: <code>STF-001</code> / <code>Password@123</code></span>
+        <button type="button" id="toggle-api-btn" style="background:none; border:none; color:var(--primary); cursor:pointer; font-size:0.82rem;">
+          Server URL
+        </button>
+      </div>
     </form>
   </div>
 
@@ -37,7 +46,16 @@
   <script src="js/auth.js"></script>
   <script>
     const apiInput = document.getElementById('api-url');
+    const apiWrap = document.getElementById('api-url-wrap');
     apiInput.value = window.APP_CONFIG.API_BASE_URL;
+
+    if (!window.APP_CONFIG.IS_SAME_ORIGIN) {
+      apiWrap.classList.remove('hidden');
+    }
+
+    document.getElementById('toggle-api-btn').addEventListener('click', () => {
+      apiWrap.classList.toggle('hidden');
+    });
 
     document.getElementById('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -45,7 +63,7 @@
       errorBox.classList.add('hidden');
 
       const customApi = apiInput.value.trim().replace(/\/+$/, '');
-      if (customApi) {
+      if (customApi && /^https?:\/\/.+/.test(customApi)) {
         localStorage.setItem('SSC_API_BASE_URL', customApi);
         window.APP_CONFIG.API_BASE_URL = customApi;
       }

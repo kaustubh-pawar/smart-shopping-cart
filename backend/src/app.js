@@ -82,12 +82,30 @@ const salespersonDir = resolveDashboardDir('salesperson-dashboard', 'salesperson
 const adminDir = resolveDashboardDir('admin-dashboard', 'admin');
 
 // Ensure trailing slash so relative CSS/JS links resolve cleanly under /salesperson/ and /admin/
-app.get(['/salesperson', '/Salesperson', '/salesperson-dashboard'], (req, res) => {
-  res.redirect(301, '/salesperson/');
-});
-app.get(['/admin', '/Admin', '/admin-dashboard'], (req, res) => {
-  res.redirect(301, '/admin/');
-});
+app.get(
+  [
+    '/salesperson',
+    '/Salesperson',
+    '/salesperson-dashboard',
+    '/Salesperson Dashboard',
+    '/Salesperson%20Dashboard',
+  ],
+  (req, res) => {
+    res.redirect(301, '/salesperson/');
+  }
+);
+app.get(
+  [
+    '/admin',
+    '/Admin',
+    '/admin-dashboard',
+    '/Admin Dashboard',
+    '/Admin%20Dashboard',
+  ],
+  (req, res) => {
+    res.redirect(301, '/admin/');
+  }
+);
 
 if (salespersonDir) {
   app.use('/salesperson', express.static(salespersonDir));
