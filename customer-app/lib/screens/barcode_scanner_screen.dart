@@ -30,6 +30,11 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
 
     setState(() => _isLookingUp = true);
     try {
+      await _scannerController.stop();
+    } catch (_) {}
+
+    try {
+      if (!mounted) return;
       final productService = ProductService(context.read<AuthProvider>().apiClient);
       final product = await productService.getByBarcode(trimmed);
       if (!mounted) return;
@@ -48,7 +53,12 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
         ),
       );
       await Future.delayed(const Duration(seconds: 2));
-      if (mounted) setState(() => _isLookingUp = false);
+      if (mounted) {
+        setState(() => _isLookingUp = false);
+        try {
+          await _scannerController.start();
+        } catch (_) {}
+      }
     }
   }
 

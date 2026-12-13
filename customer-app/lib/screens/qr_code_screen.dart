@@ -21,6 +21,7 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
   DateTime? _expiresAt;
   String _orderStatus = '';
   Timer? _timer;
+  Timer? _pollTimer;
   Duration _remaining = Duration.zero;
   bool _loading = true;
 
@@ -31,15 +32,21 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
     _expiresAt = widget.order.qrExpiresAt;
     _orderStatus = widget.order.orderStatus;
     _loadQr();
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_orderStatus != 'EXIT_VERIFIED') {
+        _loadQr(silent: true);
+      }
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _pollTimer?.cancel();
     super.dispose();
   }
 
-  Future<void> _loadQr() async {
+  Future<void> _loadQr({bool silent = false}) async {
     try {
       final service = OrderService(context.read<AuthProvider>().apiClient);
       final data = await service.getOrderQr(widget.order.orderId);
@@ -50,9 +57,12 @@ class _QrCodeScreenState extends State<QrCodeScreen> {
         _orderStatus = data['order_status'] as String? ?? _orderStatus;
         _loading = false;
       });
+      if (_orderStatus == 'EXIT_VERIFIED') {
+        _pollTimer?.cancel();
+      }
       _startCountdown();
     } catch (_) {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() => _loading = false);
         _startCountdown();
       }

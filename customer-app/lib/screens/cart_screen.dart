@@ -76,14 +76,34 @@ class CartScreen extends StatelessWidget {
                       final item = cart.items[i];
                       return CartItemTile(
                         item: item,
-                        onIncrement: () => cartProvider.updateQuantity(
-                          item.cartItemId,
-                          item.quantity + 1,
-                        ),
-                        onDecrement: () => cartProvider.updateQuantity(
-                          item.cartItemId,
-                          item.quantity - 1,
-                        ),
+                        onIncrement: () async {
+                          final ok = await cartProvider.updateQuantity(
+                            item.cartItemId,
+                            item.quantity + 1,
+                          );
+                          if (!ok && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(cartProvider.error ?? 'Unable to increase quantity'),
+                                backgroundColor: Colors.redAccent,
+                              ),
+                            );
+                          }
+                        },
+                        onDecrement: () async {
+                          final ok = await cartProvider.updateQuantity(
+                            item.cartItemId,
+                            item.quantity - 1,
+                          );
+                          if (!ok && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(cartProvider.error ?? 'Unable to update quantity'),
+                                backgroundColor: Colors.redAccent,
+                              ),
+                            );
+                          }
+                        },
                         onRemove: () => cartProvider.removeItem(item.cartItemId),
                       );
                     },

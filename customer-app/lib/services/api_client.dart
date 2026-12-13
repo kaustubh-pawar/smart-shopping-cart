@@ -22,7 +22,12 @@ class ApiClient {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_baseUrlKey);
     if (saved != null && saved.isNotEmpty) {
-      ApiConfig.baseUrl = saved;
+      if (saved.contains('f6c830c8') || saved.contains('b1d15a55')) {
+        await prefs.remove(_baseUrlKey);
+        ApiConfig.baseUrl = ApiConfig.defaultBaseUrl;
+      } else {
+        ApiConfig.baseUrl = saved;
+      }
     }
   }
 
