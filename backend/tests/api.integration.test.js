@@ -605,9 +605,13 @@ test('End-to-end customer checkout, Razorpay HMAC verification, PDF invoice, and
   const homeRes = await dispatchApp(app, '/');
   assert.equal(homeRes.status, 200);
   const staffRedirectRes = await dispatchApp(app, '/salesperson');
-  assert.equal(staffRedirectRes.status, 301);
+  assert.equal(staffRedirectRes.status, 302);
+  const staffIndexRes = await dispatchApp(app, '/salesperson/');
+  assert.equal(staffIndexRes.status, 200);
   const staffLoginPageRes = await dispatchApp(app, '/salesperson/login.html');
   assert.equal(staffLoginPageRes.status, 200);
+  const adminIndexRes = await dispatchApp(app, '/admin/');
+  assert.equal(adminIndexRes.status, 200);
   const adminLoginPageRes = await dispatchApp(app, '/admin/login.html');
   assert.equal(adminLoginPageRes.status, 200);
 });

@@ -82,30 +82,27 @@ const salespersonDir = resolveDashboardDir('salesperson-dashboard', 'salesperson
 const adminDir = resolveDashboardDir('admin-dashboard', 'admin');
 
 // Ensure trailing slash so relative CSS/JS links resolve cleanly under /salesperson/ and /admin/
-app.get(
-  [
-    '/salesperson',
-    '/Salesperson',
-    '/salesperson-dashboard',
-    '/Salesperson Dashboard',
-    '/Salesperson%20Dashboard',
-  ],
-  (req, res) => {
-    res.redirect(301, '/salesperson/');
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const pathOnly = req.originalUrl.split('?')[0];
+  if (
+    pathOnly === '/salesperson' ||
+    pathOnly === '/Salesperson' ||
+    pathOnly === '/salesperson-dashboard' ||
+    pathOnly === '/Salesperson%20Dashboard'
+  ) {
+    return res.redirect(302, '/salesperson/');
   }
-);
-app.get(
-  [
-    '/admin',
-    '/Admin',
-    '/admin-dashboard',
-    '/Admin Dashboard',
-    '/Admin%20Dashboard',
-  ],
-  (req, res) => {
-    res.redirect(301, '/admin/');
+  if (
+    pathOnly === '/admin' ||
+    pathOnly === '/Admin' ||
+    pathOnly === '/admin-dashboard' ||
+    pathOnly === '/Admin%20Dashboard'
+  ) {
+    return res.redirect(302, '/admin/');
   }
-);
+  return next();
+});
 
 if (salespersonDir) {
   app.use('/salesperson', express.static(salespersonDir));
@@ -141,8 +138,8 @@ app.get('/', (req, res) => {
     <h1>Smart Shopping Cart</h1>
     <p>Unified API &amp; Web Dashboards</p>
     <div class="links">
-      <a href="/salesperson/">Salesperson Dashboard <span>&rarr;</span></a>
-      <a href="/admin/" class="admin">Admin Dashboard <span>&rarr;</span></a>
+      <a href="/salesperson/index.html">Salesperson Dashboard <span>&rarr;</span></a>
+      <a href="/admin/index.html" class="admin">Admin Dashboard <span>&rarr;</span></a>
       <a href="/api/health" class="health">API &amp; MySQL Health Check <span>&rarr;</span></a>
     </div>
   </div>
