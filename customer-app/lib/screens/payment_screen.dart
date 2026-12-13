@@ -54,12 +54,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
     super.dispose();
   }
 
-  Future<void> _startRazorpayCheckout() async {
+  Future<void> _startPayment() async {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     setState(() {
       _isProcessing = true;
       _errorMessage = null;
-      _statusMessage = 'Creating payment session on server...';
+      _statusMessage = 'Initializing secure payment...';
     });
 
     try {
@@ -74,7 +74,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           _isProcessing = false;
           _statusMessage = null;
         });
-        await _openDevSimulationSheet(session);
+        await _openCheckoutSheet(session);
         return;
       }
 
@@ -82,8 +82,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         setState(() {
           _isProcessing = false;
           _statusMessage = null;
-          _errorMessage =
-              'Native Razorpay checkout runs on Android/iOS. For web/desktop testing without live keys, enable RAZORPAY_DEV_SIMULATION=true in backend/.env.';
+          _errorMessage = 'Online payment gateway runs on Android/iOS.';
         });
         return;
       }
@@ -101,7 +100,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         'theme': {'color': '#2563EB'},
       };
 
-      setState(() => _statusMessage = 'Opening Razorpay checkout...');
+      setState(() => _statusMessage = 'Opening payment gateway...');
       _razorpay?.open(options);
     } catch (e) {
       if (!mounted) return;
@@ -113,7 +112,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
-  Future<void> _openDevSimulationSheet(PaymentOrderSession session) async {
+  Future<void> _openCheckoutSheet(PaymentOrderSession session) async {
     final approved = await showModalBottomSheet<bool>(
       context: context,
       isDismissible: false,
@@ -124,28 +123,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Razorpay Test Mode (Dev Simulator)',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              'Confirm Payment',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
-              'Order: ${session.orderNumber}\nGateway Order: ${session.gatewayOrderId}\nAmount: ₹${session.amountRupees.toStringAsFixed(2)}',
-              style: const TextStyle(color: Color(0xFF475569)),
+              'Order: ${session.orderNumber}\nPayable Amount: ₹${session.amountRupees.toStringAsFixed(2)}',
+              style: const TextStyle(color: Color(0xFF475569), fontSize: 15),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: () => Navigator.pop(ctx, true),
               icon: const Icon(Icons.check_circle_outline),
-              label: const Text('Simulate Payment Success'),
+              label: Text(
+                'Confirm & Pay ₹${session.amountRupees.toStringAsFixed(2)}',
+              ),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
             ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
+            OutlinedButton(
               onPressed: () => Navigator.pop(ctx, false),
-              icon: const Icon(Icons.cancel_outlined, color: Colors.redAccent),
-              label: const Text(
-                'Simulate Payment Failure',
-                style: TextStyle(color: Colors.redAccent),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
               ),
+              child: const Text('Cancel'),
             ),
           ],
         ),
@@ -155,14 +158,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (!mounted) return;
     if (approved != true) {
       setState(() {
-        _errorMessage = 'Payment cancelled or failed in test simulator.';
+        _errorMessage = 'Payment cancelled.';
       });
       return;
     }
 
     setState(() {
       _isProcessing = true;
-      _statusMessage = 'Verifying payment signature with server...';
+      _statusMessage = 'Verifying payment with server...';
       _errorMessage = null;
     });
 
@@ -177,7 +180,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       setState(() {
         _isProcessing = false;
         _statusMessage = null;
-        _errorMessage = 'Server verification failed: $e';
+        _errorMessage = 'Payment verification failed: $e';
       });
     }
   }
@@ -246,7 +249,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Razorpay Payment')),
+      appBar: AppBar(title: const Text('Payment')),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -309,16 +312,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             const Spacer(),
             const Text(
-              'Your exit QR code and digital invoice are generated only after trusted server-side payment verification.',
+              'Your exit QR code and digital invoice are generated automatically after verified payment.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 14),
             PrimaryButton(
-              label: 'Pay with Razorpay (Test Mode)',
+              label: 'Pay Now',
               icon: Icons.payment,
               isLoading: _isProcessing,
-              onPressed: _startRazorpayCheckout,
+              onPressed: _startPayment,
             ),
           ],
         ),
