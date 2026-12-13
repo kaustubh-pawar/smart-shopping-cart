@@ -18,6 +18,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   int _quantity = 1;
 
   Future<void> _addToCart() async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final cart = context.read<CartProvider>();
     final ok = await cart.addProduct(
       productId: widget.product.productId,
@@ -26,7 +28,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     if (!mounted) return;
 
     if (ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
         SnackBar(
           content: Text('Added $_quantity × ${widget.product.productName} to cart'),
           backgroundColor: const Color(0xFF16A34A),
@@ -34,17 +37,18 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             label: 'VIEW CART',
             textColor: Colors.white,
             onPressed: () {
-              Navigator.push(
-                context,
+              messenger.hideCurrentSnackBar();
+              navigator.push(
                 MaterialPageRoute(builder: (_) => const CartScreen()),
               );
             },
           ),
         ),
       );
-      Navigator.pop(context);
+      navigator.pop();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
         SnackBar(
           content: Text(cart.error ?? 'Could not add item'),
           backgroundColor: Colors.redAccent,

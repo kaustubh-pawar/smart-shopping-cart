@@ -59,16 +59,38 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _openCart() {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const CartScreen()),
+    );
+  }
+
   Future<void> _quickAdd(Product p) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final cart = context.read<CartProvider>();
     final ok = await cart.addProduct(productId: p.productId, quantity: 1);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
         content: Text(
           ok ? 'Added ${p.productName} to cart' : (cart.error ?? 'Failed to add'),
         ),
         backgroundColor: ok ? const Color(0xFF16A34A) : Colors.redAccent,
+        action: ok
+            ? SnackBarAction(
+                label: 'VIEW CART',
+                textColor: Colors.white,
+                onPressed: () {
+                  messenger.hideCurrentSnackBar();
+                  navigator.push(
+                    MaterialPageRoute(builder: (_) => const CartScreen()),
+                  );
+                },
+              )
+            : null,
       ),
     );
   }
@@ -117,29 +139,26 @@ class _HomeScreenState extends State<HomeScreen> {
               IconButton(
                 icon: const Icon(Icons.shopping_cart_outlined),
                 tooltip: 'Shopping Cart',
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const CartScreen()),
-                  );
-                },
+                onPressed: _openCart,
               ),
               if (cart.itemCount > 0)
                 Positioned(
                   right: 6,
                   top: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${cart.itemCount}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${cart.itemCount}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -190,12 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     FilledButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const CartScreen()),
-                        );
-                      },
+                      onPressed: _openCart,
                       child: const Text('View Cart'),
                     ),
                   ],
