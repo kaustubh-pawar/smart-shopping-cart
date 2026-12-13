@@ -1,18 +1,10 @@
-import 'package:flutter/foundation.dart';
-
 /// API configuration for the Customer Flutter Application.
 ///
-/// Automatically uses `http://10.0.2.2:5001/api` on Android emulators and
-/// `http://localhost:5001/api` on web/desktop during local development.
-/// For Railway production deployment, replace with your HTTPS domain:
-///   https://YOUR-RAILWAY-API-DOMAIN/api
+/// Configured for the Railway production backend service.
+/// You can also override this at runtime from the Login or Profile screen.
 class ApiConfig {
-  static String get defaultBaseUrl {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:5001/api';
-    }
-    return 'http://localhost:5001/api';
-  }
+  static const String defaultBaseUrl =
+      'https://smart-shopping-cart-production-f6c830c8.up.railway.app/api';
 
   static String baseUrl = defaultBaseUrl;
 

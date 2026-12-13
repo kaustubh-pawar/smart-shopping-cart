@@ -600,4 +600,14 @@ test('End-to-end customer checkout, Razorpay HMAC verification, PDF invoice, and
   });
   const exit4Json = await exit4Res.json();
   assert.equal(exit4Json.data.result, 'EXPIRED');
+
+  // 16. Unified portal & dashboard static routes
+  const homeRes = await dispatchApp(app, '/');
+  assert.equal(homeRes.status, 200);
+  const staffRedirectRes = await dispatchApp(app, '/salesperson');
+  assert.equal(staffRedirectRes.status, 301);
+  const staffLoginPageRes = await dispatchApp(app, '/salesperson/login.html');
+  assert.equal(staffLoginPageRes.status, 200);
+  const adminLoginPageRes = await dispatchApp(app, '/admin/login.html');
+  assert.equal(adminLoginPageRes.status, 200);
 });

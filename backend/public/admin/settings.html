@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — SmartCart Admin</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar"><h2 id="page-title">Store Settings</h2></header>
+      <main class="content">
+        <div id="alert-box" class="alert hidden"></div>
+
+        <div class="card" style="max-width:700px;">
+          <div class="card-header"><h3 class="card-title">Invoice &amp; Checkout Configuration</h3></div>
+          <form id="settings-form">
+            <div class="form-group">
+              <label for="store_name">Store Name (displayed on PDF invoices &amp; barcode labels)</label>
+              <input id="store_name" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="store_address">Store Address</label>
+              <textarea id="store_address" rows="2" required></textarea>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="store_phone">Store Phone</label>
+                <input id="store_phone" type="text" required />
+              </div>
+              <div class="form-group">
+                <label for="store_gstin">GSTIN</label>
+                <input id="store_gstin" type="text" required />
+              </div>
+              <div class="form-group">
+                <label for="qr_expiry_minutes">Exit QR Expiry (Minutes)</label>
+                <input id="qr_expiry_minutes" type="number" min="5" max="1440" required />
+              </div>
+              <div class="form-group">
+                <label for="low_stock_threshold">Default Low-Stock Threshold</label>
+                <input id="low_stock_threshold" type="number" min="1" required />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Settings</button>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('settings', 'Store Settings');
+
+    function showAlert(msg, type) {
+      const box = document.getElementById('alert-box');
+      box.className = `alert alert-${type}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    async function loadSettings() {
+      const res = await window.API.get('/admin/settings');
+      const s = res.data.settings;
+      document.getElementById('store_name').value = s.store_name || '';
+      document.getElementById('store_address').value = s.store_address || '';
+      document.getElementById('store_phone').value = s.store_phone || '';
+      document.getElementById('store_gstin').value = s.store_gstin || '';
+      document.getElementById('qr_expiry_minutes').value = s.qr_expiry_minutes || '30';
+      document.getElementById('low_stock_threshold').value = s.low_stock_threshold || '10';
+    }
+
+    document.getElementById('settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await window.API.put('/admin/settings', {
+          store_name: document.getElementById('store_name').value.trim(),
+          store_address: document.getElementById('store_address').value.trim(),
+          store_phone: document.getElementById('store_phone').value.trim(),
+          store_gstin: document.getElementById('store_gstin').value.trim(),
+          qr_expiry_minutes: document.getElementById('qr_expiry_minutes').value,
+          low_stock_threshold: document.getElementById('low_stock_threshold').value,
+        });
+        showAlert('Store settings saved successfully!', 'success');
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    });
+
+    loadSettings().catch((err) => showAlert(err.message, 'danger'));
+  </script>
+</body>
+</html>

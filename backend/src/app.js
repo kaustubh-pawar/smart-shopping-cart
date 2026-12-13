@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -19,6 +21,7 @@ const app = express();
 
 app.use(
   helmet({
+    contentSecurityPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   })
 );
@@ -65,6 +68,69 @@ app.use('/api/barcodes', barcodeRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/admin', adminRoutes);
+
+// Resolve static dashboard folders (works both in monorepo root and Railway backend/ root)
+function resolveDashboardDir(localName, railwayPublicName) {
+  const localPath = path.resolve(__dirname, '../../', localName);
+  if (fs.existsSync(localPath)) return localPath;
+  const publicPath = path.resolve(__dirname, '../public', railwayPublicName);
+  if (fs.existsSync(publicPath)) return publicPath;
+  return null;
+}
+
+const salespersonDir = resolveDashboardDir('salesperson-dashboard', 'salesperson');
+const adminDir = resolveDashboardDir('admin-dashboard', 'admin');
+
+// Ensure trailing slash so relative CSS/JS links resolve cleanly under /salesperson/ and /admin/
+app.get(['/salesperson', '/Salesperson', '/salesperson-dashboard'], (req, res) => {
+  res.redirect(301, '/salesperson/');
+});
+app.get(['/admin', '/Admin', '/admin-dashboard'], (req, res) => {
+  res.redirect(301, '/admin/');
+});
+
+if (salespersonDir) {
+  app.use('/salesperson', express.static(salespersonDir));
+  app.use('/Salesperson', express.static(salespersonDir));
+}
+if (adminDir) {
+  app.use('/admin', express.static(adminDir));
+  app.use('/Admin', express.static(adminDir));
+}
+
+app.get('/', (req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Shopping Cart — Portals</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; min-height: 100vh; margin: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .card { max-width: 560px; width: 100%; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; }
+    p { color: #94a3b8; margin: 0 0 24px; }
+    .links { display: grid; gap: 12px; }
+    a { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-radius: 10px; text-decoration: none; font-weight: 600; color: #fff; background: #2563eb; }
+    a.admin { background: #4f46e5; }
+    a.health { background: #0f172a; border: 1px solid #334155; color: #cbd5e1; }
+    a:hover { opacity: 0.92; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Smart Shopping Cart</h1>
+    <p>Unified API &amp; Web Dashboards</p>
+    <div class="links">
+      <a href="/salesperson/">Salesperson Dashboard <span>&rarr;</span></a>
+      <a href="/admin/" class="admin">Admin Dashboard <span>&rarr;</span></a>
+      <a href="/api/health" class="health">API &amp; MySQL Health Check <span>&rarr;</span></a>
+    </div>
+  </div>
+</body>
+</html>`);
+});
 
 app.use(notFoundHandler);
 app.use(errorHandler);

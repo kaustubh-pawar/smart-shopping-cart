@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orders — SmartCart Admin</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar"><h2 id="page-title">Orders &amp; Exit Status</h2></header>
+      <main class="content">
+        <div id="alert-box" class="alert alert-danger hidden"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="toolbar">
+              <input id="search-input" type="search" placeholder="Search order #, invoice #, customer..." style="min-width:250px;" />
+              <select id="pay-filter">
+                <option value="">All Payment Statuses</option>
+                <option value="PAID">PAID</option>
+                <option value="PENDING">PENDING</option>
+                <option value="FAILED">FAILED</option>
+              </select>
+              <select id="order-filter">
+                <option value="">All Order Statuses</option>
+                <option value="CREATED">CREATED</option>
+                <option value="PAID">PAID (Awaiting Exit)</option>
+                <option value="EXIT_VERIFIED">EXIT_VERIFIED</option>
+              </select>
+              <button id="filter-btn" class="btn btn-secondary">Filter</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order #</th>
+                  <th>Invoice #</th>
+                  <th>Customer</th>
+                  <th>Total</th>
+                  <th>Payment</th>
+                  <th>Exit Status</th>
+                  <th>Created</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="orders-body"><tr><td colspan="8">Loading orders...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="order-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 class="card-title" id="modal-title">Order Details</h3>
+        <button id="close-modal" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('orders', 'Orders & Exit Verification');
+
+    function badge(val) {
+      if (val === 'PAID' || val === 'EXIT_VERIFIED') return `<span class="badge badge-success">${val}</span>`;
+      if (val === 'PENDING' || val === 'CREATED') return `<span class="badge badge-warning">${val}</span>`;
+      return `<span class="badge badge-danger">${window.Layout.escape(val)}</span>`;
+    }
+
+    async function loadOrders() {
+      const params = new URLSearchParams();
+      const s = document.getElementById('search-input').value.trim();
+      const p = document.getElementById('pay-filter').value;
+      const o = document.getElementById('order-filter').value;
+      if (s) params.set('search', s);
+      if (p) params.set('payment_status', p);
+      if (o) params.set('order_status', o);
+
+      const res = await window.API.get(`/admin/orders?${params.toString()}`);
+      const rows = res.data.orders;
+
+      document.getElementById('orders-body').innerHTML = rows.length
+        ? rows.map((ord) => `
+          <tr>
+            <td><strong>${window.Layout.escape(ord.order_number)}</strong></td>
+            <td>${window.Layout.escape(ord.invoice_number || '-')}</td>
+            <td>${window.Layout.escape(ord.customer_name)}<br><small style="color:var(--muted);">${window.Layout.escape(ord.customer_email)}</small></td>
+            <td><strong>${window.Layout.formatMoney(ord.grand_total)}</strong></td>
+            <td>${badge(ord.payment_status)}</td>
+            <td>${badge(ord.order_status)}</td>
+            <td>${window.Layout.formatDate(ord.created_at)}</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="viewOrder(${ord.order_id})">Items</button></td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="8">No orders found.</td></tr>';
+    }
+
+    window.viewOrder = async function (orderId) {
+      try {
+        const res = await window.API.get(`/orders/${orderId}`);
+        const { order, items, payment } = res.data;
+        document.getElementById('modal-title').textContent = `Order ${order.order_number}`;
+        document.getElementById('modal-body').innerHTML = `
+          <p style="margin-bottom:10px;">
+            <strong>Customer:</strong> ${window.Layout.escape(order.customer_name)} (${window.Layout.escape(order.customer_email)})<br>
+            <strong>Payment Ref:</strong> ${window.Layout.escape(payment?.gateway_payment_id || 'N/A')}<br>
+            <strong>Exit Verified At:</strong> ${window.Layout.formatDate(order.exit_verified_at)}
+          </p>
+          <table>
+            <thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Tax</th><th>Total</th></tr></thead>
+            <tbody>
+              ${items.map((i) => `
+                <tr>
+                  <td>${window.Layout.escape(i.product_name)}</td>
+                  <td>${i.quantity}</td>
+                  <td>${window.Layout.formatMoney(i.unit_price)}</td>
+                  <td>${window.Layout.formatMoney(i.tax_amount)}</td>
+                  <td>${window.Layout.formatMoney(i.line_total)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="text-align:right; margin-top:14px;">
+            <div>Subtotal: ${window.Layout.formatMoney(order.subtotal)}</div>
+            <div>Tax: ${window.Layout.formatMoney(order.tax_amount)}</div>
+            <div style="font-size:1.1rem; font-weight:700;">Grand Total: ${window.Layout.formatMoney(order.grand_total)}</div>
+          </div>
+        `;
+        document.getElementById('order-modal').classList.remove('hidden');
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    document.getElementById('close-modal').addEventListener('click', () => {
+      document.getElementById('order-modal').classList.add('hidden');
+    });
+
+    document.getElementById('filter-btn').addEventListener('click', loadOrders);
+    loadOrders().catch((err) => {
+      const box = document.getElementById('alert-box');
+      box.textContent = err.message;
+      box.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

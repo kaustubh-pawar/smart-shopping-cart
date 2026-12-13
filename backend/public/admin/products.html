@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Products &amp; Barcodes — SmartCart Admin</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">Products &amp; Barcode Records</h2>
+      </header>
+      <main class="content">
+        <div id="alert-box" class="alert hidden"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title" id="prod-form-title">Create / Edit Product</h3>
+            <button id="cancel-prod-btn" class="btn btn-secondary btn-sm hidden">Cancel Edit</button>
+          </div>
+          <form id="prod-form">
+            <input type="hidden" id="edit-id" />
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="product_name">Product Name *</label>
+                <input id="product_name" type="text" required />
+              </div>
+              <div class="form-group">
+                <label for="category_id">Category *</label>
+                <select id="category_id" required></select>
+              </div>
+              <div class="form-group">
+                <label for="price">Price (₹) *</label>
+                <input id="price" type="number" step="0.01" min="0" required />
+              </div>
+              <div class="form-group">
+                <label for="gst_percent">GST (%)</label>
+                <input id="gst_percent" type="number" step="0.01" min="0" max="100" value="12" />
+              </div>
+              <div class="form-group" id="stock-group">
+                <label for="stock_quantity">Initial Stock</label>
+                <input id="stock_quantity" type="number" min="0" value="20" />
+              </div>
+              <div class="form-group">
+                <label for="barcode_type">Barcode Type</label>
+                <select id="barcode_type">
+                  <option value="CODE128">CODE128 (Internal)</option>
+                  <option value="EAN13">EAN13</option>
+                  <option value="UPCA">UPCA</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="barcode">Barcode (blank to auto-generate)</label>
+                <input id="barcode" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="sku">SKU</label>
+                <input id="sku" type="text" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="save-prod-btn">Add Product</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Catalog &amp; Barcodes</h3>
+            <div class="toolbar">
+              <input id="search-input" type="search" placeholder="Search name, SKU, barcode..." />
+              <button id="search-btn" class="btn btn-secondary">Search</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Category</th>
+                  <th>Barcode / SKU</th>
+                  <th>Price</th>
+                  <th>GST</th>
+                  <th>Stock</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="products-body">
+                <tr><td colspan="8">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('products', 'Products & Barcodes');
+    let productsCache = [];
+
+    function showAlert(msg, type) {
+      const box = document.getElementById('alert-box');
+      box.className = `alert alert-${type}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    async function loadCategories() {
+      const res = await window.API.get('/categories');
+      document.getElementById('category_id').innerHTML = res.data.categories
+        .map((c) => `<option value="${c.category_id}">${window.Layout.escape(c.category_name)}</option>`)
+        .join('');
+    }
+
+    async function loadProducts() {
+      const search = document.getElementById('search-input').value.trim();
+      const qs = search ? `?search=${encodeURIComponent(search)}` : '';
+      const res = await window.API.get(`/staff/products${qs}`);
+      productsCache = res.data.products;
+
+      document.getElementById('products-body').innerHTML = productsCache.length
+        ? productsCache.map((p) => `
+          <tr>
+            <td><strong>${window.Layout.escape(p.product_name)}</strong></td>
+            <td>${window.Layout.escape(p.category_name)}</td>
+            <td><code>${window.Layout.escape(p.barcode)}</code><br><small style="color:var(--muted);">${p.barcode_type} &bull; ${window.Layout.escape(p.sku)}</small></td>
+            <td>${window.Layout.formatMoney(p.price)}</td>
+            <td>${Number(p.gst_percent).toFixed(0)}%</td>
+            <td>${p.stock_quantity}</td>
+            <td><span class="badge ${p.status === 'active' ? 'badge-success' : 'badge-danger'}">${p.status}</span></td>
+            <td>
+              <div class="toolbar">
+                <button class="btn btn-secondary btn-sm" onclick="editProd(${p.product_id})">Edit</button>
+                <a class="btn btn-secondary btn-sm" target="_blank" href="${window.APP_CONFIG.API_BASE_URL}/barcodes/${p.product_id}/label">Label</a>
+              </div>
+            </td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="8">No products found.</td></tr>';
+    }
+
+    window.editProd = function (id) {
+      const p = productsCache.find((x) => x.product_id === id);
+      if (!p) return;
+      document.getElementById('edit-id').value = p.product_id;
+      document.getElementById('product_name').value = p.product_name;
+      document.getElementById('category_id').value = p.category_id;
+      document.getElementById('price').value = p.price;
+      document.getElementById('gst_percent').value = p.gst_percent;
+      document.getElementById('barcode_type').value = p.barcode_type;
+      document.getElementById('barcode').value = p.barcode;
+      document.getElementById('sku').value = p.sku;
+      document.getElementById('stock-group').classList.add('hidden');
+      document.getElementById('prod-form-title').textContent = `Edit: ${p.product_name}`;
+      document.getElementById('save-prod-btn').textContent = 'Update Product';
+      document.getElementById('cancel-prod-btn').classList.remove('hidden');
+    };
+
+    function resetProdForm() {
+      document.getElementById('prod-form').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('stock-group').classList.remove('hidden');
+      document.getElementById('prod-form-title').textContent = 'Create / Edit Product';
+      document.getElementById('save-prod-btn').textContent = 'Add Product';
+      document.getElementById('cancel-prod-btn').classList.add('hidden');
+    }
+
+    document.getElementById('cancel-prod-btn').addEventListener('click', resetProdForm);
+
+    document.getElementById('prod-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('edit-id').value;
+      const payload = {
+        product_name: document.getElementById('product_name').value.trim(),
+        category_id: Number(document.getElementById('category_id').value),
+        price: Number(document.getElementById('price').value),
+        gst_percent: Number(document.getElementById('gst_percent').value),
+        barcode_type: document.getElementById('barcode_type').value,
+        barcode: document.getElementById('barcode').value.trim(),
+        sku: document.getElementById('sku').value.trim(),
+      };
+      try {
+        if (editId) {
+          await window.API.put(`/products/${editId}`, payload);
+          showAlert('Product updated!', 'success');
+        } else {
+          payload.stock_quantity = Number(document.getElementById('stock_quantity').value);
+          if (!payload.barcode) payload.generate_internal_barcode = true;
+          await window.API.post('/products', payload);
+          showAlert('Product added!', 'success');
+        }
+        resetProdForm();
+        await loadProducts();
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('search-btn').addEventListener('click', loadProducts);
+    Promise.all([loadCategories(), loadProducts()]).catch((err) => showAlert(err.message, 'danger'));
+  </script>
+</body>
+</html>

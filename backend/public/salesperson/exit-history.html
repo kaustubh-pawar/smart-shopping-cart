@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exit History — SmartCart Salesperson</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <h2 id="page-title">Exit Verification History</h2>
+        <a href="qr-verification.html" class="btn btn-primary btn-sm">Open QR Scanner</a>
+      </header>
+      <main class="content">
+        <div id="alert-box" class="alert alert-danger hidden"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="toolbar">
+              <input id="search-input" type="search" placeholder="Search order, customer, or staff..." style="min-width:250px;" />
+              <select id="result-filter">
+                <option value="">All Outcomes</option>
+                <option value="VALID">VALID</option>
+                <option value="ALREADY_USED">ALREADY_USED</option>
+                <option value="EXPIRED">EXPIRED</option>
+                <option value="UNPAID">UNPAID</option>
+                <option value="INVALID">INVALID</option>
+              </select>
+              <button id="filter-btn" class="btn btn-secondary">Apply</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Log ID</th>
+                  <th>Order / Invoice</th>
+                  <th>Customer</th>
+                  <th>Result</th>
+                  <th>Verified By</th>
+                  <th>Notes</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="history-body">
+                <tr><td colspan="7">Loading exit history...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    window.Layout.init('exit-history', 'Exit Verification History');
+
+    function badge(result) {
+      if (result === 'VALID') return '<span class="badge badge-success">VALID</span>';
+      if (result === 'EXPIRED' || result === 'ALREADY_USED') return `<span class="badge badge-warning">${result}</span>`;
+      return `<span class="badge badge-danger">${window.Layout.escape(result)}</span>`;
+    }
+
+    async function loadHistory() {
+      const params = new URLSearchParams();
+      const search = document.getElementById('search-input').value.trim();
+      const result = document.getElementById('result-filter').value;
+      if (search) params.set('search', search);
+      if (result) params.set('result', result);
+
+      try {
+        const res = await window.API.get(`/staff/exit-history?${params.toString()}`);
+        const rows = res.data.exit_logs;
+        const tbody = document.getElementById('history-body');
+
+        tbody.innerHTML = rows.length
+          ? rows.map((r) => `
+            <tr>
+              <td>#${r.exit_log_id}</td>
+              <td>
+                <strong>${window.Layout.escape(r.order_number || 'Unknown')}</strong><br>
+                <small style="color:var(--muted);">${window.Layout.escape(r.invoice_number || '')}</small>
+              </td>
+              <td>${window.Layout.escape(r.customer_name || '-')}</td>
+              <td>${badge(r.verification_result)}</td>
+              <td>${window.Layout.escape(r.verified_by_name)} (${window.Layout.escape(r.staff_code || '')})</td>
+              <td>${window.Layout.escape(r.notes || '')}</td>
+              <td>${window.Layout.formatDate(r.verified_at)}</td>
+            </tr>
+          `).join('')
+          : '<tr><td colspan="7">No exit logs found.</td></tr>';
+      } catch (err) {
+        const box = document.getElementById('alert-box');
+        box.textContent = err.message;
+        box.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('filter-btn').addEventListener('click', loadHistory);
+    document.getElementById('result-filter').addEventListener('change', loadHistory);
+    loadHistory();
+  </script>
+</body>
+</html>
