@@ -5,11 +5,11 @@ window.Layout = {
 
     const navItems = [
       { id: 'dashboard', href: 'dashboard.html', label: 'Overview' },
+      { id: 'qr-verification', href: 'qr-verification.html', label: 'QR Exit Verification' },
       { id: 'products', href: 'products.html', label: 'Products' },
       { id: 'add-product', href: 'add-product.html', label: 'Add Product' },
       { id: 'barcode-generator', href: 'barcode-generator.html', label: 'Barcode Generator' },
       { id: 'inventory', href: 'inventory.html', label: 'Inventory' },
-      { id: 'qr-verification', href: 'qr-verification.html', label: 'QR Exit Verification' },
       { id: 'exit-history', href: 'exit-history.html', label: 'Exit History' },
     ];
 

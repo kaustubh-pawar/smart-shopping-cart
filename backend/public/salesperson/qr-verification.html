@@ -6,6 +6,44 @@
   <title>QR Exit Verification — SmartCart Salesperson</title>
   <link rel="stylesheet" href="css/styles.css" />
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    .scanner-stage {
+      background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+      border: 2px dashed #3b82f6;
+      border-radius: 14px;
+      padding: 28px 20px;
+      text-align: center;
+      min-height: 250px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .scanner-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: #2563eb;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
+    }
+    .btn-camera-hero {
+      padding: 14px 28px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn-camera-hero:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 24px rgba(37, 99, 235, 0.42);
+    }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -19,19 +57,34 @@
         <div class="grid-2">
           <div class="card">
             <div class="card-header">
-              <h3 class="card-title">Camera QR Scanner</h3>
-              <div class="toolbar">
-                <button id="start-cam-btn" class="btn btn-primary btn-sm">Start Camera</button>
-                <button id="stop-cam-btn" class="btn btn-secondary btn-sm hidden">Stop Camera</button>
-              </div>
+              <h3 class="card-title" style="font-size:1.15rem;">Camera QR Scanner</h3>
+              <button id="stop-cam-btn" class="btn btn-danger hidden">Stop Camera</button>
             </div>
 
-            <div id="qr-reader"></div>
+            <div id="scanner-placeholder" class="scanner-stage">
+              <div class="scanner-icon">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                  <circle cx="12" cy="13" r="4"></circle>
+                </svg>
+              </div>
+              <div>
+                <div style="font-size:1.05rem; font-weight:700; color:var(--text);">Ready to Scan Customer Exit QR</div>
+                <div style="font-size:0.88rem; color:var(--muted); margin-top:4px;">
+                  Activate your webcam or tablet camera to verify paid orders at the exit gate.
+                </div>
+              </div>
+              <button id="start-cam-btn" class="btn btn-primary btn-camera-hero">
+                Start Camera Scanner
+              </button>
+            </div>
+
+            <div id="qr-reader" class="hidden"></div>
 
             <hr style="border:none; border-top:1px solid var(--border); margin:20px 0;" />
 
             <form id="manual-verify-form">
-              <div class="form-group">
+              <div class="form-group" style="margin-bottom:0;">
                 <label for="manual-token">Manual / Handheld Scanner Token Input</label>
                 <div style="display:flex; gap:8px;">
                   <input id="manual-token" type="text" placeholder="Paste or scan QR payload (SSC1....)" style="flex:1;" required />
@@ -43,7 +96,7 @@
 
           <div class="card">
             <div class="card-header">
-              <h3 class="card-title">Verification Result</h3>
+              <h3 class="card-title" style="font-size:1.15rem;">Verification Result</h3>
             </div>
             <div id="result-panel">
               <p style="color:var(--muted);">
@@ -144,20 +197,24 @@
         alert('html5-qrcode library could not load. Use the manual token input.');
         return;
       }
+      document.getElementById('scanner-placeholder').classList.add('hidden');
+      document.getElementById('qr-reader').classList.remove('hidden');
+
       html5QrCode = new Html5Qrcode('qr-reader');
       try {
         await html5QrCode.start(
           { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 250, height: 250 } },
+          { fps: 10, qrbox: { width: 260, height: 260 } },
           (decodedText) => {
             document.getElementById('manual-token').value = decodedText;
             verifyToken(decodedText);
           },
           () => {}
         );
-        document.getElementById('start-cam-btn').classList.add('hidden');
         document.getElementById('stop-cam-btn').classList.remove('hidden');
       } catch (err) {
+        document.getElementById('qr-reader').classList.add('hidden');
+        document.getElementById('scanner-placeholder').classList.remove('hidden');
         alert(`Camera error: ${err}`);
       }
     });
@@ -169,7 +226,8 @@
         html5QrCode = null;
       }
       document.getElementById('stop-cam-btn').classList.add('hidden');
-      document.getElementById('start-cam-btn').classList.remove('hidden');
+      document.getElementById('qr-reader').classList.add('hidden');
+      document.getElementById('scanner-placeholder').classList.remove('hidden');
     });
   </script>
 </body>
