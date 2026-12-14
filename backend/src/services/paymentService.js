@@ -1,6 +1,8 @@
 const crypto = require('node:crypto');
 const db = require('../config/database');
 const {
+  cleanEnvValue,
+  getRazorpayCredentials,
   isRazorpayConfigured,
   getRazorpayClient,
   getRazorpayPublicKey,
@@ -10,24 +12,67 @@ const { AppError } = require('../utils/errors');
 const qrService = require('./qrService');
 
 function isDevSimulationEnabled() {
-  if (process.env.RAZORPAY_DEV_SIMULATION === 'true') {
+  if (cleanEnvValue(process.env.RAZORPAY_DEV_SIMULATION) === 'true') {
     return true;
   }
-  if (process.env.REQUIRE_LIVE_RAZORPAY === 'true') {
+  if (cleanEnvValue(process.env.REQUIRE_LIVE_RAZORPAY) === 'true') {
     return false;
   }
   return !isRazorpayConfigured();
 }
 
 function getPaymentSigningSecret() {
-  const secret = process.env.RAZORPAY_KEY_SECRET;
-  if (secret && !secret.includes('placeholder') && !secret.includes('YOUR_')) {
-    return secret;
+  const { keySecret } = getRazorpayCredentials();
+  if (keySecret && !keySecret.includes('placeholder') && !keySecret.includes('YOUR_')) {
+    return keySecret;
   }
   if (isDevSimulationEnabled()) {
-    return secret || process.env.QR_SECRET || process.env.JWT_SECRET || 'smartcart_sim_secret';
+    return (
+      keySecret ||
+      cleanEnvValue(process.env.QR_SECRET) ||
+      cleanEnvValue(process.env.JWT_SECRET) ||
+      'smartcart_sim_secret'
+    );
   }
   throw new AppError('RAZORPAY_KEY_SECRET is not configured', 500, 'SERVER_CONFIG_ERROR');
+}
+
+function toRazorpayGatewayError(err, actionLabel = 'create payment order') {
+  if (err instanceof AppError) {
+    return err;
+  }
+  const upstreamStatus = Number(err?.statusCode || err?.response?.status);
+  const rzCode = err?.error?.code || err?.code;
+  const rzDesc =
+    err?.error?.description ||
+    err?.error?.reason ||
+    err?.response?.data?.error?.description ||
+    err?.message;
+
+  console.error(`Razorpay ${actionLabel} failed:`, {
+    statusCode: upstreamStatus || null,
+    code: rzCode || null,
+    message: rzDesc || String(err),
+  });
+
+  if (upstreamStatus === 401 || upstreamStatus === 403 || rzDesc === 'Authentication failed') {
+    return new AppError(
+      'Razorpay authentication failed. Verify RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.',
+      502,
+      'RAZORPAY_AUTH_FAILED'
+    );
+  }
+
+  const safeDetail =
+    rzDesc && !String(rzDesc).includes("reading 'status'")
+      ? String(rzDesc)
+      : 'Unable to reach Razorpay payment gateway. Please try again.';
+
+  return new AppError(
+    `Payment gateway error while attempting to ${actionLabel}: ${safeDetail}`,
+    upstreamStatus >= 400 && upstreamStatus < 500 ? 400 : 502,
+    'RAZORPAY_GATEWAY_ERROR'
+  );
 }
 
 function generateInvoiceNumber(orderId) {
@@ -106,15 +151,19 @@ async function createPaymentOrder(orderId, userId) {
       simulated: true,
     };
   } else if (razorpay) {
-    gatewayOrder = await razorpay.orders.create({
-      amount: amountPaise,
-      currency: 'INR',
-      receipt: order.order_number,
-      notes: {
-        order_id: String(order.order_id),
-        user_id: String(userId),
-      },
-    });
+    try {
+      gatewayOrder = await razorpay.orders.create({
+        amount: amountPaise,
+        currency: 'INR',
+        receipt: order.order_number,
+        notes: {
+          order_id: String(order.order_id),
+          user_id: String(userId),
+        },
+      });
+    } catch (err) {
+      throw toRazorpayGatewayError(err, 'create payment order');
+    }
   } else {
     throw new AppError(
       'Razorpay test keys are not configured. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env.',
@@ -318,7 +367,12 @@ async function verifyPayment({
   // Trusted server-side confirmation via Razorpay API when configured
   const razorpay = getRazorpayClient();
   if (razorpay && !isDevSimulationEnabled()) {
-    const gatewayPayment = await razorpay.payments.fetch(razorpayPaymentId);
+    let gatewayPayment;
+    try {
+      gatewayPayment = await razorpay.payments.fetch(razorpayPaymentId);
+    } catch (err) {
+      throw toRazorpayGatewayError(err, 'verify payment');
+    }
     if (!gatewayPayment || gatewayPayment.order_id !== razorpayOrderId) {
       throw new AppError('Gateway payment does not match order', 400, 'PAYMENT_MISMATCH');
     }
@@ -425,6 +479,7 @@ async function devSimulatePayment({ orderId, userId, razorpayOrderId }) {
 module.exports = {
   verifyRazorpaySignature,
   verifyWebhookSignature,
+  toRazorpayGatewayError,
   createPaymentOrder,
   verifyPayment,
   devSimulatePayment,

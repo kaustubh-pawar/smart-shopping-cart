@@ -1,10 +1,24 @@
 const Razorpay = require('razorpay');
 
 let instance = null;
+let cachedSignature = '';
+
+function cleanEnvValue(value) {
+  return String(value || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim();
+}
+
+function getRazorpayCredentials() {
+  return {
+    keyId: cleanEnvValue(process.env.RAZORPAY_KEY_ID),
+    keySecret: cleanEnvValue(process.env.RAZORPAY_KEY_SECRET),
+  };
+}
 
 function isRazorpayConfigured() {
-  const keyId = process.env.RAZORPAY_KEY_ID || '';
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
+  const { keyId, keySecret } = getRazorpayCredentials();
   return (
     Boolean(keyId) &&
     Boolean(keySecret) &&
@@ -19,20 +33,25 @@ function getRazorpayClient() {
   if (!isRazorpayConfigured()) {
     return null;
   }
-  if (!instance) {
+  const { keyId, keySecret } = getRazorpayCredentials();
+  const signature = `${keyId}:${keySecret}`;
+  if (!instance || cachedSignature !== signature) {
     instance = new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID,
-      key_secret: process.env.RAZORPAY_KEY_SECRET,
+      key_id: keyId,
+      key_secret: keySecret,
     });
+    cachedSignature = signature;
   }
   return instance;
 }
 
 function getRazorpayPublicKey() {
-  return process.env.RAZORPAY_KEY_ID || '';
+  return getRazorpayCredentials().keyId;
 }
 
 module.exports = {
+  cleanEnvValue,
+  getRazorpayCredentials,
   isRazorpayConfigured,
   getRazorpayClient,
   getRazorpayPublicKey,
